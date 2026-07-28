@@ -47,9 +47,19 @@ describe('bundled examples', () => {
     assert.ok(picked[0].xml.includes('<testCase'));
   });
 
-  it('ranks a keyword-matching example above zero-overlap queries', () => {
+  // Relevance gate: the bundle is Salesforce-UI shaped only. Handing an Account UI
+  // example back for a REST/database/NitroX query is worse than returning nothing —
+  // the caller pattern-matches whatever it receives. An empty result routes it to
+  // provar_step_schema, which does cover those step types.
+  it('returns NOTHING for a query with zero keyword overlap', () => {
+    assert.deepEqual(selectBundledExamples('zzz nothing matches here', 1), []);
+    assert.deepEqual(selectBundledExamples('rest api soap request database insert', 5), []);
+  });
+
+  it('ranks a keyword-matching example and keeps similarity_score below a real corpus match', () => {
     const onTopic = selectBundledExamples('ui account create validate', 1)[0];
-    const offTopic = selectBundledExamples('zzz nothing matches here', 1)[0];
-    assert.ok(onTopic.similarity_score > offTopic.similarity_score);
+    assert.ok(onTopic, 'an on-topic query must still return the bundled example');
+    assert.ok(onTopic.similarity_score > 0, 'on-topic match scores above zero');
+    assert.ok(onTopic.similarity_score < 1, 'keyword proxy must never claim a perfect corpus-grade match');
   });
 });
